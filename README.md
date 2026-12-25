@@ -83,7 +83,7 @@ Either way the source image is left untouched and the result lands next to it.
 Images with Figma effects work too. The outline always follows the picture itself, never its shadow or blur, and the effects are carried over to the result.
 
 <p align="center">
-<img src="docs/features/effects.png" alt="Ten effects, each shown as the source, the Create As Image result and the Create As Vector result: drop shadow, drop shadow with spread, inner shadow, layer blur, progressive blur, background blur, noise, texture, and glass at 20% and 0% fill opacity" width="820">
+<img src="docs/features/effects-preview.png" alt="Ten effects, each shown as the source, the Create As Image result and the Create As Vector result: drop shadow, drop shadow with spread, inner shadow, layer blur, progressive blur, background blur, noise, texture, and glass at 20% and 0% fill opacity" width="820">
 </p>
 
 <p align="center"><em>Rendered in Figma. Blue stroke, width 10.</em></p>

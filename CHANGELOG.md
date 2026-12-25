@@ -6,7 +6,7 @@ Technical changes per release. Versions follow [Semantic Versioning](https://sem
 
 ### Added
 
-- README section on effects, with `docs/features/effects.png` comparing the source and both outputs for each effect, rendered in Figma.
+- README section on effects, with `docs/features/effects-preview.png` comparing the source and both outputs for each effect, rendered in Figma.
 
 ### Changed
 
