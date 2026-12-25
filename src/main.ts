@@ -33,6 +33,12 @@ type VectorResult = Extract<UiToMain, { type: 'vector-result' }>;
 type RenderError = Extract<UiToMain, { type: 'render-error' }>;
 
 const JOB_TIMEOUT_MS = 30000;
+const RECHECK_DELAY_MS = 150;
+// Properties that decide whether the image is accepted or how its preview looks.
+const WATCHED_PROPERTIES: ReadonlySet<NodeChangeProperty> = new Set<NodeChangeProperty>([
+  'visible', 'opacity', 'blendMode', 'fills', 'strokes', 'width', 'height',
+  'cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius',
+]);
 const IDENTITY: Transform = [
   [1, 0, 0],
   [0, 1, 0],
@@ -42,6 +48,8 @@ let revision = 0;
 let currentSource: SourceInfo | null = null;
 let job: Job | null = null;
 let ownOutputId: string | null = null;
+let watchedPage: PageNode | null = null;
+let recheckTimer: ReturnType<typeof setTimeout> | null = null;
 
 function post(message: MainToUi): void {
   figma.ui.postMessage(message);
@@ -452,8 +460,30 @@ function handleMessage(message: unknown): void {
   }
 }
 
+function handleNodeChange(event: NodeChangeEvent): void {
+  const selection = figma.currentPage.selection;
+  if (selection.length !== 1 || isOwnOutputSelected()) return;
+  const id = selection[0].id;
+  const relevant = event.nodeChanges.some((change) =>
+    change.type === 'PROPERTY_CHANGE' && change.id === id && change.properties.some((property) => WATCHED_PROPERTIES.has(property)));
+  if (!relevant) return;
+  if (recheckTimer !== null) clearTimeout(recheckTimer);
+  recheckTimer = setTimeout(() => {
+    recheckTimer = null;
+    void publishSelection();
+  }, RECHECK_DELAY_MS);
+}
+
+function watchCurrentPage(): void {
+  watchedPage?.off('nodechange', handleNodeChange);
+  watchedPage = figma.currentPage;
+  watchedPage.on('nodechange', handleNodeChange);
+}
+
 figma.showUI(__html__, { width: 360, height: 560, themeColors: false });
 figma.ui.onmessage = handleMessage;
 figma.on('selectionchange', () => {
   void publishSelection();
 });
+figma.on('currentpagechange', watchCurrentPage);
+watchCurrentPage();
