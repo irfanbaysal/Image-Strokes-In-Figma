@@ -52,7 +52,7 @@ const state = {
   revision: 0,
   runningId: null as string | null,
   runningKind: null as OutputKind | null,
-  selected: null as { id: string; bitmap: ImageBitmap; size: { width: number; height: number } } | null,
+  selected: null as { id: string; bitmap: ImageBitmap; size: { width: number; height: number }; opacity: number } | null,
 };
 
 const picker = createColorPicker({ anchor: swatch, host: pickerHost, initial: COLOR_DEFAULT, onInput: applySwatch });
@@ -96,7 +96,7 @@ function geometry() {
   const selected = state.selected;
   if (!selected) return null;
   const layout = previewLayout(state.lastWidth, PREVIEW_BOX, selected.size, 14);
-  return { bitmap: selected.bitmap, layout, image: { width: layout.imageWidth, height: layout.imageHeight } };
+  return { bitmap: selected.bitmap, opacity: selected.opacity, layout, image: { width: layout.imageWidth, height: layout.imageHeight } };
 }
 
 function setView(next: View): void {
@@ -140,7 +140,7 @@ function drawPreview(): void {
   zoomControls.style.display = '';
   previewBox.tabIndex = 0;
   previewBox.setAttribute('aria-label', 'Preview. Scroll to zoom, drag to pan.');
-  const { bitmap, layout } = g;
+  const { bitmap, opacity, layout } = g;
   if (!ctx) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.round(PREVIEW_BOX.width * dpr);
@@ -176,7 +176,7 @@ function drawPreview(): void {
   const dw = layout.imageWidth * view.zoom * dpr;
   const dh = layout.imageHeight * view.zoom * dpr;
   wctx.drawImage(bitmap, (bw - dw) / 2 + view.x * dpr, (bh - dh) / 2 + view.y * dpr, dw, dh);
-  const out = renderStroke(wctx.getImageData(0, 0, bw, bh), radius, hexToRgb(state.lastColor));
+  const out = renderStroke(wctx.getImageData(0, 0, bw, bh), radius, hexToRgb(state.lastColor), opacity);
   if (out) wctx.putImageData(new ImageData(out.data as Uint8ClampedArray<ArrayBuffer>, out.width, out.height), 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(work, margin, margin, w, h, 0, 0, w, h);
@@ -326,7 +326,7 @@ function onSelectionPreview(msg: Extract<MainToUi, { type: 'selection-preview' }
         return;
       }
       state.selected?.bitmap.close();
-      state.selected = { id, bitmap, size: { width: msg.width, height: msg.height } };
+      state.selected = { id, bitmap, size: { width: msg.width, height: msg.height }, opacity: msg.opacity };
       resetView();
     },
     () => {},
@@ -372,7 +372,7 @@ async function render(msg: SourceReady): Promise<void> {
   ctx.drawImage(bitmap, plan.padding, plan.padding);
   bitmap.close();
   const image = ctx.getImageData(0, 0, plan.width, plan.height);
-  const out = renderStroke(image, settings.width * plan.scale, hexToRgb(settings.color));
+  const out = renderStroke(image, settings.width * plan.scale, hexToRgb(settings.color), msg.opacity);
   if (!out) {
     post({ type: 'render-error', requestId, error: 'The image is fully transparent.' });
     return;

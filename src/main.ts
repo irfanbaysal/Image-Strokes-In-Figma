@@ -69,18 +69,24 @@ function sourceError(node: SceneNode): string | null {
   }
   const fills = node.fills;
   if (!Array.isArray(fills)) return 'Images with extra fills are not supported.';
-  const visibleFills = fills.filter(isVisible);
-  if (visibleFills.length === 0) return 'Select one image.';
-  if (visibleFills.length !== 1) return 'Images with extra fills are not supported.';
-  const fill = visibleFills[0];
+  const visible = fills.filter(isVisible);
+  if (visible.length === 0) return 'Select one image.';
+  if (visible.length !== 1) return 'Images with extra fills are not supported.';
+  const fill = visible[0];
   if (fill.type !== 'IMAGE') return 'Select one image.';
-  if ((fill.blendMode ?? 'NORMAL') !== 'NORMAL' || (fill.opacity ?? 1) !== 1) {
-    return 'Images with a custom fill opacity or blend mode are not supported.';
-  }
+  if ((fill.blendMode ?? 'NORMAL') !== 'NORMAL') return 'Images with a fill blend mode are not supported.';
   if (node.strokes.some(isVisible) || node.effects.some(isVisible)) {
     return 'Remove strokes and effects from the image first.';
   }
   return null;
+}
+
+function visibleFills(node: RectangleNode): Paint[] {
+  return Array.isArray(node.fills) ? node.fills.filter(isVisible) : [];
+}
+
+function fillOpacity(node: RectangleNode): number {
+  return visibleFills(node)[0]?.opacity ?? 1;
 }
 
 function takeSnapshot(node: RectangleNode): SourceSnapshot {
@@ -124,9 +130,10 @@ async function publishPreview(id: string, mine: number): Promise<void> {
     if (!node || mine !== revision) return;
     const width = node.width;
     const height = node.height;
+    const opacity = fillOpacity(node);
     const png = await exportSource(node, Math.min(2, 600 / width, 400 / height));
     if (mine !== revision) return;
-    post({ type: 'selection-preview', revision: mine, png, width, height });
+    post({ type: 'selection-preview', revision: mine, png, opacity, width, height });
   } catch {
     return;
   }
@@ -180,6 +187,8 @@ async function exportSource(source: RectangleNode, scale: number): Promise<Uint8
   try {
     figma.currentPage.appendChild(clone);
     clone.relativeTransform = IDENTITY;
+    // A faded fill (common with glass) would drop below the 50 % alpha edge.
+    clone.fills = visibleFills(source).map((fill) => ({ ...fill, opacity: 1 }));
     return await clone.exportAsync({ format: 'PNG', constraint: { type: 'SCALE', value: scale } });
   } finally {
     if (!clone.removed) clone.remove();
@@ -234,12 +243,13 @@ async function handleCreateRequest(message: CreateRequest): Promise<void> {
     if (!plan.ok) throw new Error(plan.error);
     placeholder.plan = plan.value;
     placeholder.snapshot = takeSnapshot(source);
+    const opacity = fillOpacity(source);
     const png = await exportSource(source, plan.value.scale);
     if (job !== placeholder) return;
     if (revision !== placeholder.revision) throw new Error('The selection changed. Try again.');
     placeholder.rendering = true;
     armTimeout(requestId);
-    post({ type: 'source-ready', requestId, settings, plan: plan.value, png, output: message.output });
+    post({ type: 'source-ready', requestId, settings, plan: plan.value, png, opacity, output: message.output });
   } catch (error) {
     if (job === placeholder) failJob(requestId, errorText(error));
   }
@@ -345,17 +355,20 @@ function createVectorOutput(source: RectangleNode, current: Job, data: string): 
     const ox = vector.x;
     const oy = vector.y;
     const paint: SolidPaint = { type: 'SOLID', color: toFigmaColor(current.settings.color) };
-    vector.fills = [paint];
+    // The filled shape would show through a faded image, so that case gets a hollow outline.
+    const solid = fillOpacity(source) === 1;
+    vector.fills = solid ? [paint] : [];
     vector.strokes = [paint];
-    vector.strokeWeight = current.settings.width * 2;
-    vector.strokeAlign = 'CENTER';
+    vector.strokeWeight = current.settings.width * (solid ? 2 : 1);
+    vector.strokeAlign = solid ? 'CENTER' : 'OUTSIDE';
     vector.strokeJoin = 'ROUND';
     vector.strokeCap = 'ROUND';
     vector.name = 'Stroke';
     alignVector(vector, source, ox, oy);
     const group = figma.group([vector, image], figma.currentPage);
     created.push(group);
-    group.insertChild(0, vector);
+    // A hollow outline goes on top: under the image, glass and background blur would smear it.
+    group.insertChild(solid ? 0 : group.children.length, vector);
     group.name = `${source.name} — Stroke`;
     moveGroup(group, source);
     ownOutputId = group.id;

@@ -92,13 +92,13 @@ test('isMainToUi accepts one valid sample per message type', () => {
   assert.equal(isMainToUi({ type: 'selection-state', revision: 1, source: { id: '1:2', name: 'Photo' }, error: null }), true);
   assert.equal(isMainToUi({ type: 'selection-state', revision: 0, source: null, error: 'Select one image.' }), true);
   assert.equal(
-    isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan, png, output: 'image' }),
+    isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan, png, opacity: 1, output: 'image' }),
     true,
   );
   assert.equal(isMainToUi({ type: 'create-success', requestId: 'r1', name: 'Photo stroke' }), true);
   assert.equal(isMainToUi({ type: 'create-error', requestId: null, error: 'Failed.' }), true);
   assert.equal(
-    isMainToUi({ type: 'selection-preview', revision: 2, png, width: 120.5, height: 80 }),
+    isMainToUi({ type: 'selection-preview', revision: 2, png, opacity: 1, width: 120.5, height: 80 }),
     true,
   );
 });
@@ -107,21 +107,21 @@ test('isMainToUi rejects invalid samples per message type', () => {
   assert.equal(isMainToUi(null), false);
   assert.equal(isMainToUi({ type: 'unknown' }), false);
   assert.equal(isMainToUi({ type: 'selection-state', revision: '1', source: null, error: null }), false);
-  assert.equal(isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan, png: [1, 2], output: 'image' }), false);
+  assert.equal(isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan, png: [1, 2], opacity: 1, output: 'image' }), false);
   assert.equal(
-    isMainToUi({ type: 'source-ready', requestId: 'r1', settings: { width: 10, color: '#09f' }, plan, png, output: 'image' }),
+    isMainToUi({ type: 'source-ready', requestId: 'r1', settings: { width: 10, color: '#09f' }, plan, png, opacity: 1, output: 'image' }),
     false,
   );
   assert.equal(
-    isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan: { ...plan, scale: 3 }, png, output: 'image' }),
+    isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan: { ...plan, scale: 3 }, png, opacity: 1, output: 'image' }),
     false,
   );
   assert.equal(isMainToUi({ type: 'create-success', requestId: 'r1' }), false);
   assert.equal(isMainToUi({ type: 'create-error', requestId: 7, error: 'Failed.' }), false);
-  assert.equal(isMainToUi({ type: 'selection-preview', revision: 2, png: [1, 2], width: 120, height: 80 }), false);
-  assert.equal(isMainToUi({ type: 'selection-preview', revision: 2, png, width: 0, height: 80 }), false);
-  assert.equal(isMainToUi({ type: 'selection-preview', revision: 2, png, width: 120, height: NaN }), false);
-  assert.equal(isMainToUi({ type: 'selection-preview', png, width: 120, height: 80 }), false);
+  assert.equal(isMainToUi({ type: 'selection-preview', revision: 2, png: [1, 2], opacity: 1, width: 120, height: 80 }), false);
+  assert.equal(isMainToUi({ type: 'selection-preview', revision: 2, png, opacity: 1, width: 0, height: 80 }), false);
+  assert.equal(isMainToUi({ type: 'selection-preview', revision: 2, png, opacity: 1, width: 120, height: NaN }), false);
+  assert.equal(isMainToUi({ type: 'selection-preview', png, opacity: 1, width: 120, height: 80 }), false);
 });
 
 test('isUiToMain accepts one valid sample per message type', () => {
@@ -153,7 +153,7 @@ test('isUiToMain rejects invalid samples per message type', () => {
 
 test('output kind is accepted for image and vector and rejected otherwise', () => {
   for (const output of ['image', 'vector']) {
-    assert.equal(isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan, png, output }), true, output);
+    assert.equal(isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan, png, opacity: 1, output }), true, output);
     assert.equal(
       isUiToMain({ type: 'create-request', requestId: 'r1', sourceNodeId: '1:2', selectionRevision: 3, settings, output }),
       true,
@@ -161,7 +161,7 @@ test('output kind is accepted for image and vector and rejected otherwise', () =
     );
   }
   for (const output of [undefined, 'raster', 'Vector', 1, null]) {
-    assert.equal(isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan, png, output }), false, String(output));
+    assert.equal(isMainToUi({ type: 'source-ready', requestId: 'r1', settings, plan, png, opacity: 1, output }), false, String(output));
     assert.equal(
       isUiToMain({ type: 'create-request', requestId: 'r1', sourceNodeId: '1:2', selectionRevision: 3, settings, output }),
       false,
@@ -249,4 +249,11 @@ test('planVectorExport errors on non-positive or non-finite node sizes', () => {
   for (const [w, h] of [[0, 10], [10, 0], [-5, 10], [10, -5], [NaN, 10], [Infinity, 10]] as const) {
     assert.equal(planVectorExport(w, h).ok, false, `${w}x${h}`);
   }
+});
+
+test('image messages need an opacity between 0 and 1', () => {
+  const png = new Uint8Array([1]);
+  const preview = { type: 'selection-preview', revision: 2, png, width: 120, height: 80 };
+  for (const opacity of [0, 0.2, 1]) assert.equal(isMainToUi({ ...preview, opacity }), true, String(opacity));
+  for (const opacity of [undefined, -0.1, 1.1, NaN, '1']) assert.equal(isMainToUi({ ...preview, opacity }), false, String(opacity));
 });

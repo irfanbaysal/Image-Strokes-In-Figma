@@ -75,7 +75,7 @@ function inject(action) {
   const send = (pluginMessage) => window.dispatchEvent(new MessageEvent('message', { data: { pluginMessage } }));
   window.addEventListener('load', async () => {
     send({ type: 'selection-state', revision: 1, source: { id: '1:2', name: 'Eiffel Tower' }, error: null });
-    send({ type: 'selection-preview', revision: 1, png: bytes, width: 512, height: 512 });
+    send({ type: 'selection-preview', revision: 1, png: bytes, opacity: 1, width: 512, height: 512 });
     const canvas = document.querySelector('#preview-canvas');
     for (let i = 0; i < 100; i++) {
       const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;

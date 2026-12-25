@@ -77,10 +77,13 @@ export function distanceToMask(
   return out;
 }
 
+// `source` is the image at full opacity, so the silhouette does not depend on `opacity`.
+// `opacity` then fades the image only: the stroke stays solid around it and does not show through.
 export function renderStroke(
   source: RgbaImage,
   radius: number,
   color: { r: number; g: number; b: number },
+  opacity = 1,
 ): RgbaImage | null {
   const { width, height, data } = source;
   const count = width * height;
@@ -104,13 +107,14 @@ export function renderStroke(
       out[p] = data[p];
       out[p + 1] = data[p + 1];
       out[p + 2] = data[p + 2];
-      out[p + 3] = data[p + 3];
+      out[p + 3] = data[p + 3] * opacity;
       continue;
     }
     const sa = data[p + 3] / 255;
-    const oa = sa + cov * (1 - sa);
+    const ia = sa * opacity;
+    const oa = ia + cov * (1 - sa);
     if (oa <= 0) continue;
-    const ws = sa / oa;
+    const ws = ia / oa;
     const wc = (cov * (1 - sa)) / oa;
     out[p] = Math.round(data[p] * ws + color.r * wc);
     out[p + 1] = Math.round(data[p + 1] * ws + color.g * wc);

@@ -10,10 +10,10 @@ export interface StrokeSettings {
 
 export type MainToUi =
   | { type: 'selection-state'; revision: number; source: { id: string; name: string } | null; error: string | null }
-  | { type: 'source-ready'; requestId: string; settings: StrokeSettings; plan: ExportPlan; png: Uint8Array; output: OutputKind }
+  | { type: 'source-ready'; requestId: string; settings: StrokeSettings; plan: ExportPlan; png: Uint8Array; opacity: number; output: OutputKind }
   | { type: 'create-success'; requestId: string; name: string }
   | { type: 'create-error'; requestId: string | null; error: string }
-  | { type: 'selection-preview'; revision: number; png: Uint8Array; width: number; height: number };
+  | { type: 'selection-preview'; revision: number; png: Uint8Array; opacity: number; width: number; height: number };
 
 export type UiToMain =
   | { type: 'ui-ready' }
@@ -66,6 +66,10 @@ function isPositiveNumber(value: unknown): value is number {
   return isNumber(value) && value > 0;
 }
 
+function isOpacity(value: unknown): value is number {
+  return isNumber(value) && value >= 0 && value <= 1;
+}
+
 function isOutputKind(value: unknown): value is OutputKind {
   return value === 'image' || value === 'vector';
 }
@@ -85,6 +89,7 @@ export function isMainToUi(value: unknown): value is MainToUi {
         isStrokeSettings(value.settings) &&
         isExportPlan(value.plan) &&
         value.png instanceof Uint8Array &&
+        isOpacity(value.opacity) &&
         isOutputKind(value.output)
       );
     case 'create-success':
@@ -95,6 +100,7 @@ export function isMainToUi(value: unknown): value is MainToUi {
       return (
         isNumber(value.revision) &&
         value.png instanceof Uint8Array &&
+        isOpacity(value.opacity) &&
         isPositiveNumber(value.width) &&
         isPositiveNumber(value.height)
       );

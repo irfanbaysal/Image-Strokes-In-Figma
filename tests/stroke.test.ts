@@ -134,3 +134,16 @@ test('distanceToMask matches brute force on a random mask', () => {
     }
   }
 });
+
+test('opacity fades the image but not the stroke, and the stroke does not show through', () => {
+  const img = blank(21, 21);
+  for (let y = 7; y < 14; y++) for (let x = 7; x < 14; x++) setPixel(img, x, y, 0, 255, 0, 255);
+  const out = renderStroke(img, 3, RED, 0.2);
+  assert.ok(out);
+  assert.deepEqual(px(out, 10, 10), [0, 255, 0, 51]);
+  assert.deepEqual(px(out, 10, 5), [255, 0, 0, 255]);
+  const hidden = renderStroke(img, 3, RED, 0);
+  assert.ok(hidden);
+  assert.equal(px(hidden, 10, 10)[3], 0);
+  assert.deepEqual(px(hidden, 10, 5), [255, 0, 0, 255]);
+});
