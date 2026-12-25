@@ -78,6 +78,18 @@ Either way the source image is left untouched and the result lands next to it.
 
 **Create As Vector** does not flatten anything. It traces the outline of what is visible in the image into a vector path, puts a native Figma stroke on that path, and groups it under a copy of the image. Because the stroke is Figma's own, it is still yours to change afterwards: drag the weight, pick another color, switch the join, or run Outline Stroke to turn it into a plain shape. Holes inside the image are traced too.
 
+### Effects
+
+Images with Figma effects work too. The outline always follows the picture itself, never its shadow or blur, and the effects are carried over to the result.
+
+<p align="center">
+<img src="docs/features/effects.png" alt="Ten effects, each shown as the source, the Create As Image result and the Create As Vector result: drop shadow, drop shadow with spread, inner shadow, layer blur, progressive blur, background blur, noise, texture, and glass at 20% and 0% fill opacity" width="820">
+</p>
+
+<p align="center"><em>Rendered in Figma. Blue stroke, width 10.</em></p>
+
+Create As Image is a single layer, so inner shadow, blur, noise and texture also land on the stroke. For a clean stroke next to those effects, use Create As Vector. Shader effects are copied the same way but have not been tested.
+
 ### In the panel
 
 Every screenshot below is the real plugin UI, rendered headless from the same build you install (`node scripts/screenshots.mjs`).
@@ -159,13 +171,13 @@ Changing settings never writes to the document; only the two Create buttons do.
 
 Yes:
 
-- Exactly one selected rectangle whose only visible fill is an image (normal blend, full opacity).
+- Exactly one selected rectangle whose only visible fill is an image (normal blend, any fill opacity).
 
 No (the panel says why and both Create buttons stay disabled):
 
 - Vectors, shapes, text, frames and groups.
 - Several layers selected at once.
-- Images with extra fills, strokes, effects, reduced opacity or a blend mode.
+- Images with extra fills, strokes, reduced layer opacity or a blend mode.
 
 Also no (pressing Create reports the reason and adds nothing to the document):
 
@@ -177,6 +189,8 @@ Worth knowing:
 
 - Create As Image gives a raster image; Create As Vector gives a straight-segment path, simplified so it stays within a fraction of a pixel of the traced edge at the export scale.
 - Soft edges count as inside from 50 % alpha up, in both outputs. A vector edge is crisp, so on images with shadows or glows the two results differ slightly there.
+- Layer effects never shape the outline. Create As Image copies them all to the flat result, so a shadow falls outside the stroke and a layer blur softens the stroke too. Create As Vector puts drop shadows on the group (without spread, which Figma does not draw on groups) and keeps the other effects on the image. Values are copied; the link to a shared effect style is not.
+- A reduced fill opacity, as used with glass, fades only the image: the outline follows the full silhouette, stays solid and does not show through. Create As Vector then makes an unfilled path with an outside stroke, placed above the image so glass and background blur do not smear it.
 - A fully opaque image gets a rectangular outline, because its silhouette is the rectangle.
 - The export is 2x, and falls back to 1x when 2x does not fit the limits above.
 

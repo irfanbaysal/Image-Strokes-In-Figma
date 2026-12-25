@@ -2,6 +2,22 @@
 
 Technical changes per release. Versions follow [Semantic Versioning](https://semver.org/); while the major version is 0, minor releases may change the message protocol between the plugin thread and the panel.
 
+## [Unreleased]
+
+### Added
+
+- README section on effects, with `docs/features/effects.png` comparing the source and both outputs for each effect, rendered in Figma.
+
+### Changed
+
+- Images with layer effects are accepted. The source is exported without effects, so the silhouette and the export size match the node; the effects are then carried to the output (all of them on the image output; drop shadows, minus their spread, on the group and the rest on the image for the vector output).
+
+- Images with a reduced fill opacity are accepted, which glass effects usually need. The silhouette is traced at full opacity and only the image is faded; the vector output uses an unfilled path with an outside stroke, above the image, in that case. Outputs keep their fill opacity when glass is copied, which Figma would otherwise lower from 100 % to 20 %. `source-ready` and `selection-preview` carry the new `opacity` field.
+
+### Fixed
+
+- The panel re-checks the selected image when its fills, strokes, opacity, blend mode, visibility, size or corner radius change, instead of only when the selection changes.
+
 ## [0.2.0] - 2026-10-14
 
 ### Added
