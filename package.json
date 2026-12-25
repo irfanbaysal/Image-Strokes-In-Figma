@@ -1,6 +1,6 @@
 {
   "name": "@irfanbaysal/image-strokes-in-figma",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Figma plugin that outlines raster images along their alpha silhouette, as a flat image or as an editable vector stroke.",
   "license": "MIT",
   "author": "İrfan Yiğit BAYSAL",

@@ -2,17 +2,17 @@
 
 Technical changes per release. Versions follow [Semantic Versioning](https://semver.org/); while the major version is 0, minor releases may change the message protocol between the plugin thread and the panel.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-25
 
 ### Added
 
+- Unit tests for fill opacity in the stroke renderer and the message guards (78 tests before, 80 now).
 - README section on effects, with `docs/features/effects-preview.png` comparing the source and both outputs for each effect, rendered in Figma.
 
 ### Changed
 
 - Images with layer effects are accepted. The source is exported without effects, so the silhouette and the export size match the node; the effects are then carried to the output (all of them on the image output; drop shadows, minus their spread, on the group and the rest on the image for the vector output).
-
-- Images with a reduced fill opacity are accepted, which glass effects usually need. The silhouette is traced at full opacity and only the image is faded; the vector output uses an unfilled path with an outside stroke, above the image, in that case. Outputs keep their fill opacity when glass is copied, which Figma would otherwise lower from 100 % to 20 %. `source-ready` and `selection-preview` carry the new `opacity` field.
+- Images with a reduced fill opacity are accepted, which glass effects usually need. The silhouette is traced at full opacity and only the image is faded; the vector output uses an unfilled path with an outside stroke, above the image, in that case. Outputs keep their fill opacity when glass is copied, which Figma would otherwise lower from 100 % to 20 %. `source-ready` and `selection-preview` carry the new, required `opacity` field, so a panel and a plugin thread from different versions do not interoperate.
 
 ### Fixed
 
@@ -67,5 +67,6 @@ Technical changes per release. Versions follow [Semantic Versioning](https://sem
 - The preview canvas was smaller than its box, so a zoomed image was cut off short of the border.
 - The saturation/value area used a crosshair cursor; it now uses the default arrow.
 
+[0.3.0]: https://github.com/irfanbaysal/Image-Strokes-In-Figma/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/irfanbaysal/Image-Strokes-In-Figma/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/irfanbaysal/Image-Strokes-In-Figma/releases/tag/v0.1.0
