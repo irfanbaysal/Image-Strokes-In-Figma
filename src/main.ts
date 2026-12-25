@@ -75,9 +75,7 @@ function sourceError(node: SceneNode): string | null {
   const fill = visible[0];
   if (fill.type !== 'IMAGE') return 'Select one image.';
   if ((fill.blendMode ?? 'NORMAL') !== 'NORMAL') return 'Images with a fill blend mode are not supported.';
-  if (node.strokes.some(isVisible) || node.effects.some(isVisible)) {
-    return 'Remove strokes and effects from the image first.';
-  }
+  if (node.strokes.some(isVisible)) return 'Remove strokes from the image first.';
   return null;
 }
 
@@ -187,6 +185,8 @@ async function exportSource(source: RectangleNode, scale: number): Promise<Uint8
   try {
     figma.currentPage.appendChild(clone);
     clone.relativeTransform = IDENTITY;
+    // Effects would grow the PNG past the node bounds and leak into the silhouette.
+    clone.effects = [];
     // A faded fill (common with glass) would drop below the 50 % alpha edge.
     clone.fills = visibleFills(source).map((fill) => ({ ...fill, opacity: 1 }));
     return await clone.exportAsync({ format: 'PNG', constraint: { type: 'SCALE', value: scale } });
@@ -280,6 +280,8 @@ async function createOutput(source: RectangleNode, current: Job, png: Uint8Array
     figma.currentPage.appendChild(output);
     output.name = `${source.name} — Stroke`;
     output.resize(plan.width / plan.scale, plan.height / plan.scale);
+    // Fills go last: adding glass makes Figma lower an opaque fill to 20 %.
+    output.effects = source.effects;
     output.fills = [{ type: 'IMAGE', scaleMode: 'FILL', imageHash: image.hash }];
     positionOutput(output, source);
     ownOutputId = output.id;
@@ -340,6 +342,18 @@ function moveGroup(group: GroupNode, source: RectangleNode): void {
   group.y += dy;
 }
 
+// Figma draws shadow spread on rectangles but not on groups, so it is dropped here.
+function groupShadows(effects: ReadonlyArray<Effect>): Effect[] {
+  const shadows: Effect[] = [];
+  for (const effect of effects) {
+    if (effect.type !== 'DROP_SHADOW') continue;
+    const { spread: _spread, boundVariables, ...shadow } = effect;
+    const { spread: _spreadVariable, ...variables } = boundVariables ?? {};
+    shadows.push(Object.keys(variables).length > 0 ? { ...shadow, boundVariables: variables } : shadow);
+  }
+  return shadows;
+}
+
 function createVectorOutput(source: RectangleNode, current: Job, data: string): string {
   const created: SceneNode[] = [];
   try {
@@ -348,6 +362,7 @@ function createVectorOutput(source: RectangleNode, current: Job, data: string): 
     figma.currentPage.appendChild(image);
     image.relativeTransform = source.absoluteTransform;
     image.name = source.name;
+    image.effects = [];
     const vector = figma.createVector();
     created.push(vector);
     figma.currentPage.appendChild(vector);
@@ -371,6 +386,11 @@ function createVectorOutput(source: RectangleNode, current: Job, data: string): 
     group.insertChild(solid ? 0 : group.children.length, vector);
     group.name = `${source.name} — Stroke`;
     moveGroup(group, source);
+    // Set after moveGroup so shadows do not widen the measured bounds. Drop shadows
+    // go on the group: on the image they would fall on top of the stroke.
+    image.effects = source.effects.filter((effect) => effect.type !== 'DROP_SHADOW');
+    image.fills = source.fills; // Glass lowers an opaque fill to 20 % when it is added.
+    group.effects = groupShadows(source.effects);
     ownOutputId = group.id;
     figma.currentPage.selection = [group];
     figma.commitUndo();
